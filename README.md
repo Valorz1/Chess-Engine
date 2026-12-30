@@ -89,6 +89,18 @@ The chess piece sprites used in this project were created by [**Telepastelic**](
 
 Full credit goes to the original creator for the chess piece artwork.
 
+## Future improvements
+
+- [ ] Add the automated tests and a CMake build file to this repository
+- [ ] Fix the file names so that the game also builds on Linux
+- [ ] Add sounds for moves, captures and check
+- [ ] Add resign and offer-draw buttons
+- [ ] Save games as PGN files and open them again for review
+- [ ] Let the player choose between different boards and piece sets
+- [ ] Add more openings to the opening book
+- [ ] Make the computer stronger by improving how it scores a position
+- [ ] Add online play between two computers
+
 ## License
 
 The code is licensed under the Apache License 2.0; see `LICENSE`. Third-party assets retain their respective licences.
