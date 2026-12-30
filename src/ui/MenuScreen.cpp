@@ -16,7 +16,12 @@ void MenuScreen::frame() {
     const float x = margin;
     float y = std::max(p.px(20), (height - formHeight) / 2);
 
-    p.text("Chess", x - p.px(3), y, 54, theme::text, true);
+    p.text("Chess", x + 2 * p.pixel(), y + 2 * p.pixel(), 54, theme::outline, true);
+    p.text("Chess", x, y, 54, theme::accent, true);
+    const chess::PieceType heroes[] = {chess::PieceType::Knight, chess::PieceType::King, chess::PieceType::Queen};
+    for (int i = 0; i < 3; ++i)
+        p.piece(heroes[i], i == 1 ? chess::Color::White : chess::Color::Black,
+                x + formWidth - p.px(130) + i * p.px(48), y + p.px(34), p.px(76));
     y += p.px(84);
 
     const float rowStep = p.px(82);
@@ -89,11 +94,12 @@ void MenuScreen::drawPreview(Rectangle area) {
     const float y = std::floor(area.y + (area.height - 8 * square) / 2);
     const bool fromBlack = config_.opponent != GameConfig::Opponent::Person &&
                            config_.side == GameConfig::Side::Black;
+    app_.painter().boardFrame({x, y, 8 * square, 8 * square});
     for (int sq = 0; sq < 64; ++sq) {
         const int col = fromBlack ? 7 - chess::fileOf(sq) : chess::fileOf(sq);
         const int row = fromBlack ? chess::rankOf(sq) : 7 - chess::rankOf(sq);
         const Rectangle r{x + col * square, y + row * square, square, square};
-        DrawRectangleRec(r, (col + row) % 2 ? theme::darkSquare : theme::lightSquare);
+        app_.painter().boardSquare(r, (col + row) % 2);
         const chess::Cell& c = start_.at(sq);
         if (!c.empty())
             app_.painter().piece(c.type, c.color, r.x + square / 2, r.y + square / 2, square);

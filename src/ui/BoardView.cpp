@@ -19,7 +19,7 @@ Layout layOutWindow(const Painter& p, bool withBar) {
     const float height = static_cast<float>(GetScreenHeight());
     const float margin = p.px(24);
     const float bar = withBar ? p.px(24) : 0;
-    const float barGap = withBar ? p.px(8) : 0;
+    const float barGap = withBar ? p.px(14) : 0;
 
     const float forBoard = width - p.px(290) - 3 * margin - bar - barGap;
     const float size = std::floor(std::min(height - 2 * margin, forBoard) / 8) * 8;
@@ -145,10 +145,9 @@ void BoardView::slideRook(const chess::Move& m) {
 // ---------------------------------------------------------------- drawing
 
 void BoardView::draw(const chess::Board& board, const chess::MoveList& legal, const Marks& marks) {
-    for (int sq = 0; sq < 64; ++sq) {
-        const bool dark = (chess::fileOf(sq) + chess::rankOf(sq)) % 2 == 0;
-        DrawRectangleRec(squareRect(sq), dark ? theme::darkSquare : theme::lightSquare);
-    }
+    p_.boardFrame(board_);
+    for (int sq = 0; sq < 64; ++sq)
+        p_.boardSquare(squareRect(sq), (chess::fileOf(sq) + chess::rankOf(sq)) % 2 == 0);
 
     if (!marks.lastMove.isNone()) {
         const Color c = marks.badge && marks.badgeSquare == marks.lastMove.to
@@ -165,7 +164,7 @@ void BoardView::draw(const chess::Board& board, const chess::MoveList& legal, co
     for (int i = 0; i < 8; ++i) {
         const int file = flipped_ ? 7 - i : i;
         const int rank = flipped_ ? i : 7 - i;
-        const Color onDark = theme::lightSquare, onLight{84, 113, 133, 255};
+        const Color onDark = theme::lightSquare, onLight{128, 80, 54, 255};
         p_.text(std::string(1, static_cast<char>('1' + rank)), board_.x + p_.px(4),
                 board_.y + i * square_ + p_.px(2), 13, i % 2 ? onDark : onLight, true);
         const std::string letter(1, static_cast<char>('a' + file));
@@ -189,15 +188,25 @@ void BoardView::draw(const chess::Board& board, const chess::MoveList& legal, co
         p_.piece(cell.type, cell.color, c.x, c.y, square_);
     }
 
-    // Where the selected piece can go: a dot, or a ring around a capture.
+    // Where the selected piece can go: a dot, or marked corners for a capture.
     if (selected_ != kNoSquare) {
         for (const chess::Move& m : legal) {
             if (m.from != selected_) continue;
             // A promotion is four moves to one square; mark the square once.
             if (m.promotion != PieceType::None && m.promotion != PieceType::Queen) continue;
-            const Vector2 c = centre(m.to);
-            if (m.isCapture()) DrawRing(c, square_ * 0.40f, square_ * 0.48f, 0, 360, 48, theme::target);
-            else DrawCircleV(c, square_ * 0.15f, theme::target);
+            const Rectangle r = squareRect(m.to);
+            if (!m.isCapture()) {
+                p_.block({r.x + square_ * 0.36f, r.y + square_ * 0.36f, square_ * 0.28f, square_ * 0.28f},
+                         theme::target);
+                continue;
+            }
+            const float thick = 2 * p_.pixel(), length = std::round(square_ * 0.26f);
+            for (const float x : {r.x, r.x + square_ - length})
+                for (const float y : {r.y, r.y + square_ - thick})
+                    DrawRectangleRec({x, y, length, thick}, theme::target);
+            for (const float x : {r.x, r.x + square_ - thick})
+                for (const float y : {r.y + thick, r.y + square_ - length})
+                    DrawRectangleRec({x, y, thick, length - thick}, theme::target);
         }
     }
 
@@ -260,6 +269,8 @@ void EvalBar::draw(Painter& p, Rectangle r, int whiteScore, bool flipped) {
 
     // White's share grows from White's side of the board.
     const float white = r.height * shown_;
+    const float u = p.pixel();
+    p.block({r.x - u, r.y - u, r.width + 2 * u, r.height + 2 * u}, theme::outline);
     DrawRectangleRec(r, theme::ink);
     DrawRectangleRec({r.x, flipped ? r.y : r.y + r.height - white, r.width, white}, theme::ivory);
 

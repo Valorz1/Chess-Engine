@@ -193,8 +193,8 @@ void ReviewScreen::drawSide(Rectangle r) {
             p.text("Reviewing the game\xE2\x80\xA6 " + std::to_string(std::lround(percent)) + "%",
                    box.x + p.px(16), box.y + p.px(18), 16, theme::text);
             const Rectangle track{box.x + p.px(16), box.y + p.px(52), box.width - p.px(32), p.px(8)};
-            p.panel(track, theme::panelRaised, 4);
-            if (percent > 3) p.panel({track.x, track.y, track.width * percent / 100, track.height}, theme::accent, 4);
+            p.block(track, theme::panelRaised);
+            if (percent > 3) p.block({track.x, track.y, track.width * percent / 100, track.height}, theme::accent);
             top += box.height + gap;
         } else {
             const float graphHeight = p.px(88);
@@ -231,6 +231,8 @@ void ReviewScreen::drawGraph(Rectangle r) {
                        r.y + r.height - inset - (r.height - 2 * inset) * chance};
     };
 
+    const float u = p.pixel();
+    p.block({r.x - u, r.y - u, r.width + 2 * u, r.height + 2 * u}, theme::outline);
     DrawRectangleRec(r, theme::panelRaised);
     const float bottom = r.y + r.height;
     DrawRectangleRec({r.x, point(0).y, inset, bottom - point(0).y}, theme::ivory);
@@ -251,8 +253,8 @@ void ReviewScreen::drawGraph(Rectangle r) {
         const Grade g = report_->moves[i - 1].grade;
         if (g > Grade::Tricky && !isError(g)) continue;
         const Vector2 c = point(i);
-        DrawCircleV(c, p.px(5.5f), theme::background);
-        DrawCircleV(c, p.px(4.5f), gradeColor(g));
+        p.block({c.x - p.px(6), c.y - p.px(6), p.px(12), p.px(12)}, theme::outline);
+        p.block({c.x - p.px(4.5f), c.y - p.px(4.5f), p.px(9), p.px(9)}, gradeColor(g));
     }
 
     const Vector2 mouse = GetMousePosition();
@@ -272,7 +274,7 @@ void ReviewScreen::drawAccuracy(Rectangle r) {
         p.textCentered(side == 0 ? "White" : "Black", {cx - w / 2, r.y + p.px(5), w, p.px(18)}, 13,
                        theme::textMuted);
         const Rectangle box{cx - w / 2, r.y + p.px(26), w, p.px(31)};
-        p.panel(box, side == 0 ? theme::ivory : theme::ink, 6);
+        p.panel(box, side == 0 ? theme::ivory : theme::ink);
         // A side that has not moved yet has no accuracy.
         const bool moved = static_cast<int>(moves_.size()) > side;
         char value[16];
@@ -301,7 +303,7 @@ void ReviewScreen::drawGradeTable(Rectangle r) {
             const float cx = r.x + r.width * (side == 0 ? 0.52f : 0.84f);
             const Rectangle cell{cx - p.px(20), y + p.px(1), p.px(40), row - p.px(2)};
             const bool hover = count > 0 && CheckCollisionPointRec(GetMousePosition(), cell);
-            if (hover) p.panel(cell, theme::panelHover, 5);
+            if (hover) p.block(cell, theme::panelHover);
             p.textCentered(std::to_string(count), cell, text + 1,
                            count ? gradeColor(grade) : Fade(theme::textMuted, 0.5f), true);
             if (!hover || !IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) continue;

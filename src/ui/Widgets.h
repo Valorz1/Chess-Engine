@@ -4,8 +4,11 @@
 // is always written `chess::Color`.
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "../ai/Coach.h"
@@ -14,28 +17,31 @@
 
 namespace ui {
 
+// Most colours come from the piece images, so that everything matches them.
 namespace theme {
-constexpr Color background{29, 37, 44, 255};
-constexpr Color panel{39, 49, 58, 255};
-constexpr Color panelRaised{52, 65, 76, 255};
-constexpr Color panelHover{66, 81, 94, 255};
-constexpr Color text{236, 240, 243, 255};
-constexpr Color textMuted{160, 174, 185, 255};
-constexpr Color textSoft{204, 213, 220, 255};
+constexpr Color background{38, 33, 50, 255};
+constexpr Color backgroundTile{43, 38, 57, 255};
+constexpr Color outline{23, 19, 32, 255};
+constexpr Color panel{58, 51, 76, 255};
+constexpr Color panelRaised{77, 85, 110, 255};
+constexpr Color panelHover{93, 106, 131, 255};
+constexpr Color text{245, 242, 240, 255};
+constexpr Color textMuted{182, 175, 196, 255};
+constexpr Color textSoft{221, 222, 211, 255};
 constexpr Color accent{232, 170, 66, 255};
 constexpr Color accentHover{243, 188, 95, 255};
-constexpr Color onAccent{36, 27, 10, 255};
-constexpr Color lightSquare{232, 235, 236, 255};
-constexpr Color darkSquare{118, 150, 171, 255};
-constexpr Color lastMove{232, 190, 80, 120};
-constexpr Color selected{232, 170, 66, 190};
+constexpr Color onAccent{46, 30, 20, 255};
+constexpr Color lightSquare{230, 202, 158, 255};
+constexpr Color darkSquare{173, 121, 86, 255};
+constexpr Color lastMove{186, 196, 70, 150};
+constexpr Color selected{246, 196, 60, 215};
 constexpr Color check{214, 62, 50, 190};
-constexpr Color target{24, 34, 42, 85};
+constexpr Color target{46, 30, 40, 120};
 constexpr Color hint{92, 190, 170, 200};
 constexpr Color arrow{72, 168, 110, 215};
 constexpr Color danger{222, 84, 70, 255};
-constexpr Color ivory{240, 240, 236, 255};
-constexpr Color ink{38, 42, 47, 255};
+constexpr Color ivory{245, 242, 240, 255};
+constexpr Color ink{56, 49, 72, 255};
 }  // namespace theme
 
 // Loads text and pieces at the exact pixel size they are drawn at, which
@@ -50,14 +56,14 @@ public:
     void trim();
 
     const Font& text(int pixels, bool bold);
-    // The white silhouette of a piece, to be tinted when drawn.
-    const Texture2D& piece(chess::PieceType type, int pixels);
+    // The image of a piece, scaled so that the tallest one is `pixels` high.
+    const Texture2D& piece(chess::PieceType type, chess::Color color, int pixels);
 
 private:
     std::string folder_;
-    // Keyed by (bold, size) and (piece type, size).
+    // Keyed by (bold, size) and (piece type, colour, size).
     std::map<std::pair<int, int>, Font> text_;
-    std::map<std::pair<int, int>, Texture2D> pieces_;
+    std::map<std::tuple<chess::PieceType, chess::Color, int>, Texture2D> pieces_;
 };
 
 // Drawing helpers that all screens use. All sizes are given in design units and
@@ -76,7 +82,14 @@ public:
     // Draws a piece centred in a square with the given side length (in pixels).
     void piece(chess::PieceType type, chess::Color color, float cx, float cy, float square);
 
-    void panel(Rectangle r, Color c, float radius = 8);
+    // The side of one "pixel" of the interface, about as big as those of the pieces.
+    float pixel() const { return std::max(1.0f, std::round(px(2))); }
+    // A filled rectangle with one pixel missing at each corner.
+    void block(Rectangle r, Color c);
+    // A block with an outline, a lit top edge and a dark bottom edge.
+    void panel(Rectangle r, Color c);
+    void boardFrame(Rectangle board);
+    void boardSquare(Rectangle r, bool dark);
 
     // Splits text into lines no wider than `width` pixels.
     std::vector<std::string> wrap(const std::string& s, float width, float size, bool bold = false);

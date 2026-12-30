@@ -67,6 +67,10 @@ void App::run() {
         fonts_.trim();
         BeginDrawing();
         ClearBackground(theme::background);
+        const int tile = static_cast<int>(painter_.px(32));
+        for (int y = 0; y * tile < GetScreenHeight(); ++y)
+            for (int x = y % 2; x * tile < GetScreenWidth(); x += 2)
+                DrawRectangle(x * tile, y * tile, tile, tile, theme::backgroundTile);
         if (assetsFound_) {
             screen_->frame();
         } else {

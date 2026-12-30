@@ -239,7 +239,7 @@ void GameScreen::drawPlayer(chess::Color side, Rectangle r) {
     Painter& p = app_.painter();
     const bool toMove = !game_.isOver() && game_.board().sideToMove() == side;
     p.panel(r, theme::panel);
-    if (toMove) p.panel({r.x, r.y, p.px(5), r.height}, theme::accent, 2.5f);
+    if (toMove) p.block({r.x, r.y, p.px(6), r.height}, theme::accent);
 
     std::string name = side == chess::Color::White ? "White" : "Black";
     if (vsComputer()) {
@@ -253,10 +253,10 @@ void GameScreen::drawPlayer(chess::Color side, Rectangle r) {
 
     if (clock_.enabled()) {
         const double left = clock_.remaining(side);
-        const Rectangle box{r.x + r.width - p.px(90), r.y + p.px(12), p.px(78), r.height - p.px(24)};
+        const Rectangle box{r.x + r.width - p.px(90), r.y + p.px(6), p.px(82), p.px(28)};
         const bool low = left < kLowTimeSeconds;
         const Color ink = low ? (toMove ? WHITE : theme::danger) : (toMove ? theme::ink : theme::textMuted);
-        p.panel(box, toMove ? (low ? theme::danger : theme::ivory) : theme::panelRaised, 6);
+        p.panel(box, toMove ? (low ? theme::danger : theme::ivory) : theme::panelRaised);
         p.textCentered(chess::ChessClock::format(left), box, 21, ink, true);
     } else if (computer_.isThinking() && toMove) {
         const std::string thinking = "Thinking\xE2\x80\xA6";
@@ -264,22 +264,25 @@ void GameScreen::drawPlayer(chess::Color side, Rectangle r) {
                theme::accent);
     }
 
-    // Captured pieces, overlapping when equal, and the lead in points.
+    // Captured pieces, overlapping when equal, and the lead in points. They lie in a
+    // light tray because the black pieces hardly show on a dark panel.
     const float icon = p.px(22);
     const float y = r.y + p.px(47);
+    const auto captured = game_.capturedBy(side);
+    std::vector<float> places;
     float cursor = x + icon * 0.3f;
-    PieceType previous = PieceType::None;
-    for (PieceType t : game_.capturedBy(side)) {
-        if (previous != PieceType::None) cursor += t == previous ? icon * 0.36f : icon * 0.8f;
-        p.piece(t, chess::opposite(side), cursor, y, icon);
-        previous = t;
+    for (std::size_t i = 0; i < captured.size(); ++i) {
+        if (i > 0) cursor += captured[i] == captured[i - 1] ? icon * 0.36f : icon * 0.8f;
+        places.push_back(cursor);
     }
+    if (!captured.empty())
+        p.block({x - p.px(4), r.y + p.px(36), cursor + icon * 0.5f - x + p.px(4), p.px(23)}, theme::lightSquare);
+    for (std::size_t i = 0; i < captured.size(); ++i)
+        p.piece(captured[i], chess::opposite(side), places[i], y, icon);
     const int lead = game_.materialBalance() * (side == chess::Color::White ? 1 : -1);
-    if (lead > 0) {
-        if (previous != PieceType::None) cursor += icon * 0.75f;
-        else cursor = x;
-        p.text("+" + std::to_string(lead), cursor, y - p.px(8), 14, theme::textMuted, true);
-    }
+    if (lead > 0)
+        p.text("+" + std::to_string(lead), captured.empty() ? x : cursor + icon * 0.8f, y - p.px(10), 14,
+               theme::textMuted, true);
 }
 
 void GameScreen::drawMoves(Rectangle r) {
@@ -343,7 +346,7 @@ void GameScreen::drawDialog(Rectangle board, bool acceptInput) {
     const float height = p.px(result ? 232.0f : 178.0f);
     const Rectangle r{std::floor(board.x + (board.width - width) / 2),
                       std::floor(board.y + (board.height - height) / 2), width, height};
-    p.panel(r, theme::background, 10);
+    p.panel(r, theme::background);
     p.textCentered(title, {r.x, r.y + p.px(24), width, p.px(30)}, 28, theme::text, true);
     p.textCentered(detail, {r.x, r.y + p.px(66), width, p.px(20)}, 15, theme::textMuted);
 

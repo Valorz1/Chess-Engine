@@ -11,20 +11,25 @@ namespace ui {
 // ------------------------------------------------------------------ Fonts
 
 namespace {
-const char* const kFiles[] = {"Lato-Regular.ttf", "Lato-Bold.ttf", "DejaVuSans.ttf"};
-constexpr int kPieceBorder = 2;  // transparent pixels around each piece texture
+const char* const kFonts[] = {"Jersey15-Regular.ttf", "Jersey10-Regular.ttf"};
+constexpr int kTallestPiece = 35;  // height of the king image in pixels
 
-// The solid chess symbols in Unicode, by piece type.
-int pieceCodepoint(chess::PieceType t) {
-    static constexpr int codepoints[] = {0, 0x265F, 0x265E, 0x265D, 0x265C, 0x265B, 0x265A};
-    return codepoints[chess::index(t)];
+std::string pieceFile(chess::PieceType type, chess::Color color) {
+    static const char* const names[] = {"", "pawn", "knight", "bishop", "rook", "queen", "king"};
+    return std::string("Chess Pieces/") + names[chess::index(type)] +
+           (color == chess::Color::White ? "_white.png" : "_black.png");
 }
 }  // namespace
 
 bool Fonts::load(const std::string& assetFolder) {
     folder_ = assetFolder;
-    return std::all_of(std::begin(kFiles), std::end(kFiles),
-                       [&](const char* f) { return FileExists((folder_ + f).c_str()); });
+    const auto exists = [&](const std::string& f) { return FileExists((folder_ + f).c_str()); };
+    for (int t = chess::index(chess::PieceType::Pawn); t <= chess::index(chess::PieceType::King); ++t) {
+        const auto type = static_cast<chess::PieceType>(t);
+        if (!exists(pieceFile(type, chess::Color::White)) || !exists(pieceFile(type, chess::Color::Black)))
+            return false;
+    }
+    return std::all_of(std::begin(kFonts), std::end(kFonts), exists);
 }
 
 void Fonts::unload() {
@@ -47,37 +52,27 @@ const Font& Fonts::text(int pixels, bool bold) {
     std::vector<int> codepoints;
     for (int c = 32; c < 127; ++c) codepoints.push_back(c);
     codepoints.push_back(0x2026);  // ellipsis
-    Font font = LoadFontEx((folder_ + kFiles[bold]).c_str(), pixels, codepoints.data(),
+    Font font = LoadFontEx((folder_ + kFonts[bold]).c_str(), pixels, codepoints.data(),
                            static_cast<int>(codepoints.size()));
     SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
     return text_.emplace(key, font).first->second;
 }
 
-const Texture2D& Fonts::piece(chess::PieceType type, int pixels) {
+const Texture2D& Fonts::piece(chess::PieceType type, chess::Color color, int pixels) {
     pixels = std::max(pixels, 6);
-    const auto key = std::make_pair(chess::index(type), pixels);
+    const auto key = std::make_tuple(type, color, pixels);
     const auto it = pieces_.find(key);
     if (it != pieces_.end()) return it->second;
 
-    // Each piece gets its own texture. raylib can pack several into one, but it
-    // drops glyphs without an error when they are few and large.
-    Texture2D texture{};
-    int codepoint = pieceCodepoint(type);
-    int size = 0;
-    unsigned char* data = LoadFileData((folder_ + kFiles[2]).c_str(), &size);
-    if (GlyphInfo* glyph = LoadFontData(data, size, pixels, &codepoint, 1, FONT_DEFAULT)) {
-        Image image = GenImageColor(glyph->image.width, glyph->image.height, WHITE);
-        ImageAlphaMask(&image, glyph->image);
-        // An empty border keeps the edges clean when drawn between two pixels.
-        ImageResizeCanvas(&image, image.width + 2 * kPieceBorder, image.height + 2 * kPieceBorder,
-                          kPieceBorder, kPieceBorder, BLANK);
-        texture = LoadTextureFromImage(image);
-        SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
-        SetTextureWrap(texture, TEXTURE_WRAP_CLAMP);
-        UnloadImage(image);
-        UnloadFontData(glyph, 1);
-    }
-    UnloadFileData(data);
+    Image image = LoadImage((folder_ + pieceFile(type, color)).c_str());
+    const float scale = static_cast<float>(pixels) / kTallestPiece;
+    const int width = static_cast<int>(std::lround(image.width * scale));
+    const int height = static_cast<int>(std::lround(image.height * scale));
+    // Enlarging first keeps the pixel art crisp at sizes that are not a multiple.
+    ImageResizeNN(&image, image.width * 8, image.height * 8);
+    ImageResize(&image, width, height);
+    const Texture2D texture = LoadTextureFromImage(image);
+    UnloadImage(image);
     return pieces_.emplace(key, texture).first->second;
 }
 
@@ -86,7 +81,7 @@ const Texture2D& Fonts::piece(chess::PieceType type, int pixels) {
 const Font& Painter::font(float size, bool bold) {
     // raylib measures a font from the top of its tallest letter to the bottom of
     // its lowest, which makes a given size look smaller than people expect.
-    return fonts_.text(static_cast<int>(std::lround(px(size) * 1.14f)), bold);
+    return fonts_.text(static_cast<int>(std::lround(px(size) * 1.35f)), bold);
 }
 
 void Painter::text(const std::string& s, float x, float y, float size, Color c, bool bold) {
@@ -106,29 +101,49 @@ void Painter::textCentered(const std::string& s, Rectangle box, float size, Colo
 }
 
 void Painter::piece(chess::PieceType type, chess::Color color, float cx, float cy, float square) {
-    const Texture2D& shape = fonts_.piece(type, static_cast<int>(std::lround(square)));
-
+    const Texture2D& image = fonts_.piece(type, color, static_cast<int>(std::lround(square * 0.86f)));
     // Centre each piece sideways and stand them all on the same base line.
-    const float x = std::round(cx - shape.width / 2.0f);
-    const float y = std::round(cy + square * 0.37f - shape.height + kPieceBorder);
-
-    const bool white = color == chess::Color::White;
-    const Color fill = white ? Color{253, 251, 246, 255} : theme::ink;
-    const Color outline = white ? theme::ink : theme::ivory;
-
-    // An outline is the same shape drawn in a ring of small offsets behind it.
-    const float r = std::max(1.0f, square * (white ? 0.022f : 0.014f));
-    constexpr int kSteps = 12;
-    for (int i = 0; i < kSteps; ++i) {
-        const float a = 2 * PI * i / kSteps;
-        DrawTextureV(shape, {x + r * std::cos(a), y + r * std::sin(a)}, outline);
-    }
-    DrawTextureV(shape, {x, y}, fill);
+    DrawTextureV(image, {std::round(cx - image.width / 2.0f), std::round(cy + square * 0.43f - image.height)},
+                 WHITE);
 }
 
-void Painter::panel(Rectangle r, Color c, float radius) {
-    const float shorter = std::min(r.width, r.height);
-    DrawRectangleRounded(r, std::min(1.0f, 2 * px(radius) / shorter), 8, c);
+void Painter::block(Rectangle r, Color c) {
+    // Whole pixels only, or see-through colours would show seams.
+    r = {std::round(r.x), std::round(r.y), std::round(r.width), std::round(r.height)};
+    const float u = std::min(pixel(), std::floor(std::min(r.width, r.height) / 3));
+    DrawRectangleRec({r.x + u, r.y, r.width - 2 * u, u}, c);
+    DrawRectangleRec({r.x, r.y + u, r.width, r.height - 2 * u}, c);
+    DrawRectangleRec({r.x + u, r.y + r.height - u, r.width - 2 * u, u}, c);
+}
+
+void Painter::panel(Rectangle r, Color c) {
+    const float u = pixel();
+    block(r, theme::outline);
+    r = {std::round(r.x) + u, std::round(r.y) + u, std::round(r.width) - 2 * u, std::round(r.height) - 2 * u};
+    DrawRectangleRec(r, c);
+    DrawRectangleRec({r.x, r.y, r.width, u}, ColorBrightness(c, 0.14f));
+    DrawRectangleRec({r.x, r.y + r.height - u, r.width, u}, ColorBrightness(c, -0.25f));
+}
+
+void Painter::boardFrame(Rectangle board) {
+    const float u = pixel();
+    const auto around = [&](float d) {
+        return Rectangle{board.x - d, board.y - d, board.width + 2 * d, board.height + 2 * d};
+    };
+    block(around(4 * u), theme::outline);
+    DrawRectangleRec(around(3 * u), ColorBrightness(theme::darkSquare, -0.35f));
+    DrawRectangleRec(around(u), theme::outline);
+}
+
+void Painter::boardSquare(Rectangle r, bool dark) {
+    const Color wood = dark ? theme::darkSquare : theme::lightSquare;
+    DrawRectangleRec(r, wood);
+    // Wood grain: short strokes given as x, y and length in tenths of the square.
+    static constexpr float grain[][3] = {{1, 2, 3}, {6, 1, 2}, {5, 4, 4}, {1, 6, 2}, {6, 7, 3}, {2, 9, 4}};
+    const float step = r.width / 10;
+    for (const auto& g : grain)
+        DrawRectangleRec({std::round(r.x + g[0] * step), std::round(r.y + g[1] * step),
+                          std::round(g[2] * step), pixel()}, ColorBrightness(wood, -0.05f));
 }
 
 std::vector<std::string> Painter::wrap(const std::string& s, float width, float size, bool bold) {
@@ -179,7 +194,7 @@ Color gradeColor(chess::Grade grade) {
 
 void Painter::badge(chess::Grade grade, float cx, float cy, float r) {
     using chess::Grade;
-    DrawCircleV({cx, cy}, r, gradeColor(grade));
+    block({cx - r, cy - r, 2 * r, 2 * r}, gradeColor(grade));
     const float stroke = std::max(1.5f, r * 0.24f);
     const auto line = [&](float x1, float y1, float x2, float y2) {
         const Vector2 a{cx + x1 * r, cy + y1 * r}, b{cx + x2 * r, cy + y2 * r};
@@ -253,7 +268,15 @@ bool button(Painter& p, Rectangle r, const std::string& label, ButtonStyle style
         fill = theme::panel;
         ink = Fade(theme::textMuted, 0.55f);
     }
-    p.panel(r, fill, 6);
+    p.panel(r, fill);
+    // A thick lower edge makes it look like a key; it goes flat while pressed.
+    const float u = p.pixel();
+    const bool down = hover && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+    if (enabled && !down) {
+        DrawRectangleRec({std::round(r.x) + u, std::round(r.y) + std::round(r.height) - 3 * u,
+                          std::round(r.width) - 2 * u, 2 * u}, ColorBrightness(fill, -0.25f));
+        r.height -= 2 * u;
+    }
     p.textCentered(label, r, textSize, ink, style != ButtonStyle::Normal);
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }

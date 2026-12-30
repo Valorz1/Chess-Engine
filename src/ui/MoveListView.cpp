@@ -38,18 +38,18 @@ int MoveListView::draw(Painter& p, Rectangle r, const std::vector<Item>& items, 
         const float width = p.textWidth(items[i].san, 16, isCurrent);
         const Rectangle box{x - p.px(8), y, width + p.px(16), rowHeight};
         const bool hover = active && inside && CheckCollisionPointRec(mouse, box);
-        if (isCurrent || hover) p.panel(box, isCurrent ? theme::panelHover : theme::panelRaised, 5);
+        if (isCurrent || hover) p.block(box, isCurrent ? theme::panelHover : theme::panelRaised);
         if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) clicked = i;
         p.text(items[i].san, x, y + p.px(4), 16, theme::text, isCurrent);
         if (items[i].grade)
-            DrawCircleV({x + width + p.px(17), y + rowHeight / 2}, p.px(4), gradeColor(*items[i].grade));
+            p.block({x + width + p.px(13), y + rowHeight / 2 - p.px(4), p.px(8), p.px(8)}, gradeColor(*items[i].grade));
     }
     EndScissorMode();
 
     if (maxScroll > 0) {
         const float thumb = std::max(p.px(24), r.height * visible / rows);
-        p.panel({r.x + r.width - p.px(3), r.y + (r.height - thumb) * scroll_ / maxScroll, p.px(4), thumb},
-                theme::panelHover, 2);
+        p.block({r.x + r.width - p.px(3), r.y + (r.height - thumb) * scroll_ / maxScroll, p.px(4), thumb},
+                theme::panelHover);
     }
     return clicked;
 }
