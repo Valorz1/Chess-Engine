@@ -35,6 +35,25 @@ Drag a piece, or click it and then click where it should go.
 
 Install Visual Studio with the "Desktop development with C++" workload, then run `windows\build.bat`. It downloads raylib, builds `windows\chess.exe` and copies the assets.
 
+## Build on Linux
+
+Install g++ and [raylib 5.5](https://github.com/raysan5/raylib/releases/tag/5.5), then run this from the main folder:
+
+```sh
+g++ -std=c++17 -O2 src/main.cpp src/*/*.cpp -o chess -lraylib -lpthread -ldl -lm
+./chess
+```
+
+## Tests
+
+The tests count every possible line of play from seven positions and compare the totals with the [published counts](https://www.chessprogramming.org/Perft_Results). This checks castling, en passant, promotion, check and undo.
+
+On Windows, run `windows\build.bat test`. On Linux, run:
+
+```sh
+g++ -std=c++17 -O2 tests/perft.cpp src/engine/*.cpp -o perft && ./perft
+```
+
 ## What I changed
 
 The first version had a plain blue and grey design, which is kept in `archive/old-version/`. I then gave the game its own pixel-art style:
@@ -46,19 +65,16 @@ The first version had a plain blue and grey design, which is kept in `archive/ol
 - A light tray that makes captured pieces easier to see
 - A script that builds the game with Visual Studio
 
-## What I learnt
+## How I built it
 
-This project helped me practise the basics of C++, such as `for` and `while` loops, `if` statements and using an API, and showed me how they fit together in a full program.
+I studied [Stockfish](https://github.com/official-stockfish/Stockfish), a leading open-source engine, to learn how chess engines work, then wrote my own simpler version. No Stockfish code is used here.
 
-For the **GUI**, I learnt how the raylib API draws the board and reads the mouse inside a loop that runs about 60 times a second, and I changed the drawing code to load my own images, fonts and colours.
+I used AI tools to help with debugging and error handling, and to explain ideas I was stuck on.
 
-For **OOP**, I learnt how a base `Piece` class can have a subclass for each chess piece, each with its own way of moving.
-
-For **data structures**, I saw how an array stores the 64 squares, a stack makes undo possible, and a hash table remembers positions the AI has already searched.
-
-For the **rules**, I learnt how the program tries every possible move and keeps only those that don't leave the king in check, which is also how it detects checkmate and stalemate.
-
-For the **AI**, I learnt how the computer looks ahead by trying its moves and the opponent's best replies, using the minimax idea with alpha-beta pruning to skip moves that can't change the result.
+- **Board:** an array of 64 squares, with a history of moves so any move can be undone.
+- **Rules:** the engine generates every possible move, then removes those that leave the king in check.
+- **Computer player:** alpha-beta search that looks one move deeper each time until its time runs out, with a hash table to reuse positions it has already searched.
+- **Pieces:** a base `Piece` class, with a subclass for each type of piece.
 
 ## Folder structure
 
@@ -66,6 +82,7 @@ For the **AI**, I learnt how the computer looks ahead by trying its moves and th
   - `engine/` - board, pieces, rules, clock and notation
   - `ai/` - computer player, coach and game review
   - `ui/` - window, screens and drawing
+- `tests/` - automated tests
 - `assets/` - piece images and fonts that the game loads
 - `art/` - the Aseprite file of the pieces, not loaded by the game
 - `windows/` - the playable game and its build script
@@ -91,8 +108,7 @@ Full credit goes to the original creator for the chess piece artwork.
 
 ## Future improvements
 
-- [ ] Add the automated tests and a CMake build file to this repository
-- [ ] Fix the file names so that the game also builds on Linux
+- [ ] Add a CMake build file to this repository
 - [ ] Add sounds for moves, captures and check
 - [ ] Add resign and offer-draw buttons
 - [ ] Save games as PGN files and open them again for review

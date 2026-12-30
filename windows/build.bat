@@ -1,5 +1,6 @@
 @echo off
 rem Builds windows\chess.exe and copies the assets next to it.
+rem "build.bat test" builds and runs the tests instead.
 rem Needs Visual Studio with the "Desktop development with C++" workload.
 setlocal
 cd /d "%~dp0.."
@@ -12,6 +13,9 @@ if not defined VS echo Visual Studio with C++ tools was not found.& exit /b 1
 call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 
 if not exist build\obj mkdir build\obj
+
+if /i "%~1"=="test" goto test
+
 if not exist "build\%RAYLIB%\lib\raylib.lib" (
     echo Downloading raylib...
     curl -fL -o build\raylib.zip "https://github.com/raysan5/raylib/releases/download/5.5/%RAYLIB%.zip" || exit /b 1
@@ -26,3 +30,10 @@ cl /nologo /MP /std:c++17 /EHsc /O2 /W3 /utf-8 /MT /I"build\%RAYLIB%\include" ^
 
 xcopy assets windows\assets /E /I /Y /Q >nul || exit /b 1
 echo Done: windows\chess.exe
+exit /b 0
+
+:test
+if not exist build\testobj mkdir build\testobj
+cl /nologo /std:c++17 /EHsc /O2 /W3 /utf-8 tests\perft.cpp src\engine\*.cpp /Fobuild\testobj\ /Febuild\perft.exe && build\perft.exe
+rem Must stay the last line: "|| exit /b 1" would report success to the caller.
+exit /b %errorlevel%
