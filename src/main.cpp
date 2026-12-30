@@ -1,7 +1,7 @@
-#include <iostream>
+#include "ui/App.h"
 
-int main()
-{
-    std::cout << "Chess Engine\n";
-    return 0;
+int main(){
+    ui::App app;
+    app.run();
+    return 0 ;
 }
